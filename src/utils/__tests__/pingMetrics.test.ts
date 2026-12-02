@@ -63,8 +63,10 @@ describe("mergePingMetricSeries", () => {
 });
 
 describe("resolvePingChartInterval", () => {
-  it("uses the 7-day rollup interval instead of splitting points by the raw task cadence", () => {
+  it("uses the larger of rollup interval and task interval so short windows keep task cadence", () => {
     expect(resolvePingChartInterval(15 * 60, 60)).toBe(15 * 60);
+    expect(resolvePingChartInterval(30, 120)).toBe(120);
+    expect(resolvePingChartInterval(10, 60)).toBe(60);
     expect(resolvePingChartInterval(undefined, 60)).toBe(60);
   });
 });

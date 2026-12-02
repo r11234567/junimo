@@ -48,18 +48,24 @@ function pointTimeKey(time: string) {
   return Number.isFinite(timestamp) ? String(timestamp) : time;
 }
 
-/** 长区间图表必须优先使用后端聚合间隔，而不是原始 Ping 任务周期。 */
+/** 长区间图表必须取聚合间隔与任务周期中的较大值，避免短周期任务被小聚合桶切碎或长滚动窗口被短周期误判断开。 */
 export function resolvePingChartInterval(
   metricIntervalSeconds: number | null | undefined,
   taskIntervalSeconds: number | null | undefined,
   fallbackSeconds = 60,
 ) {
-  for (const value of [metricIntervalSeconds, taskIntervalSeconds, fallbackSeconds]) {
-    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-      return value;
-    }
+  const valid = [metricIntervalSeconds, taskIntervalSeconds].filter(
+    (value): value is number =>
+      typeof value === "number" && Number.isFinite(value) && value > 0,
+  );
+  if (valid.length > 0) {
+    return Math.max(...valid);
   }
-  return 60;
+  return typeof fallbackSeconds === "number" &&
+    Number.isFinite(fallbackSeconds) &&
+    fallbackSeconds > 0
+    ? fallbackSeconds
+    : 60;
 }
 
 /**

@@ -428,7 +428,10 @@ export function cutPeakValues<T extends { [key: string]: number | null | undefin
 const PEAK_PRESERVE_SPIKE_RATIO = 0.3;
 
 // 按时间等宽分桶降采样：降到 uPlot 抽稀阈值以下避免尖刺。
-// 三态保留：任何 null→null（断点优先，避免丢包被均值吞掉），有值→见下，全 off-phase→undefined。
+// 三态保留：
+// - 桶内存在有效数值样本 → 输出均值或尖峰极值（零星丢包或边缘哨兵不再把连续曲线切碎成片段/孤立点）；
+// - 桶内无有效样本且有 null（真实断网/100% 丢包）→ 输出 null 以断开线段；
+// - 桶内全 off-phase（无有效样本且无 null）→ 输出 undefined 跨过不打断。
 // preservePeaks=false（默认）：桶内取均值——平滑，但单点尖峰会被均值吞掉。
 // preservePeaks=true：平坦桶仍取均值（基线干净），但桶内极值偏离均值超过 PEAK_PRESERVE_SPIKE_RATIO
 //   时输出该极值——让真实尖峰/突降穿透降采样显示出来（配合关闭额外滑动平均使用）。
@@ -486,12 +489,8 @@ export function downsampleAligned(
     if (timeCount[bucket] === 0) continue; // 跳过没有任何样本的空桶
     outTimes.push(timeSum[bucket] / timeCount[bucket]);
     for (let s = 0; s < seriesCount; s += 1) {
-      if (nullCount[s][bucket] > 0) {
-        outPerTask[s].push(null); // 断点优先：桶内有丢包就断开
-        continue;
-      }
       if (valueCount[s][bucket] === 0) {
-        outPerTask[s].push(undefined); // 全 off-phase：跨过、不当断点
+        outPerTask[s].push(nullCount[s][bucket] > 0 ? null : undefined);
         continue;
       }
       const mean = valueSum[s][bucket] / valueCount[s][bucket];

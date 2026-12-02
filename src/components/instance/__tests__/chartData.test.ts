@@ -249,16 +249,25 @@ describe("insertMetricGapSentinels — three-state ping semantics", () => {
 });
 
 describe("downsampleAligned", () => {
-  it("keeps a real null break even when the same bucket also contains numeric samples", () => {
-    const out = downsampleAligned(
+  it("preserves valid latency in partial-loss buckets while breaking all-loss buckets", () => {
+    const partialLoss = downsampleAligned(
       [0, 10, 20, 30],
       [[10, null, 14, 16]],
       2,
     );
 
-    expect(out.times).toHaveLength(2);
-    expect(out.perTask[0][0]).toBeNull();
-    expect(out.perTask[0][1]).toBe(15);
+    expect(partialLoss.times).toHaveLength(2);
+    expect(partialLoss.perTask[0][0]).toBe(10);
+    expect(partialLoss.perTask[0][1]).toBe(15);
+
+    const allLoss = downsampleAligned(
+      [0, 10, 20, 30],
+      [[null, null, 14, 16]],
+      2,
+    );
+
+    expect(allLoss.perTask[0][0]).toBeNull();
+    expect(allLoss.perTask[0][1]).toBe(15);
   });
 
   it("keeps off-phase-only buckets undefined", () => {
@@ -282,9 +291,57 @@ describe("downsampleAligned", () => {
     expect(peak.perTask[0][1]).toBe(51); // 平坦桶仍取均值，基线干净
   });
 
-  it("still prioritizes null breaks over peaks in preservePeaks mode", () => {
-    const out = downsampleAligned([0, 10, 20, 30], [[50, null, 14, 16]], 2, true);
-    expect(out.perTask[0][0]).toBeNull(); // 桶内有丢包 → 断点优先，不被尖峰逻辑覆盖
-    expect(out.perTask[0][1]).toBe(15);
+  it("keeps valid spikes across partial loss and breaks only on genuine all-loss buckets in preservePeaks mode", () => {
+    const partial = downsampleAligned([0, 10, 20, 30], [[50, null, 14, 16]], 2, true);
+    expect(partial.perTask[0][0]).toBe(50);
+    expect(partial.perTask[0][1]).toBe(15);
+
+    const allNull = downsampleAligned([0, 10, 20, 30], [[null, null, 14, 16]], 2, true);
+    expect(allNull.perTask[0][0]).toBeNull();
+    expect(allNull.perTask[0][1]).toBe(15);
+  });
+
+  it("keeps 16+ staggered tasks continuous across occasional loss while preserving a real outage gap", () => {
+    const taskCount = 16;
+    const taskKeys = Array.from({ length: taskCount }, (_, index) => String(index + 1));
+    const intervals = new Map(taskKeys.map((key) => [key, 60] as const));
+    const points: TimedMetricPoint[] = [];
+
+    // 4h window: active 0..3600s, real outage 3600..7200s, active 7200..14400s
+    for (let t = 0; t <= 14400; t += 15) {
+      if (t > 3600 && t < 7200) continue;
+      const point: TimedMetricPoint = { time: t };
+      let hasAny = false;
+      for (let s = 0; s < taskCount; s += 1) {
+        if ((t + s * 4) % 60 === 0) {
+          // 偶发单点丢包不应把整段折线切碎
+          const isOccasionalLoss = s === 0 && t === 1800;
+          point[taskKeys[s]] = isOccasionalLoss ? null : 140 + s * 2;
+          hasAny = true;
+        }
+      }
+      if (hasAny) points.push(point);
+    }
+
+    const withSentinels = insertMetricGapSentinels(points, {
+      intervals,
+      defaultInterval: 60,
+      matchToleranceRatio: 0.25,
+    });
+    const times = withSentinels.map((point) => point.time);
+    const perTask = taskKeys.map((key) => withSentinels.map((point) => point[key]));
+    const reduced = downsampleAligned(times, perTask, 160, true);
+
+    const activeFirstHalf = reduced.times
+      .map((time, idx) => ({ time, value: reduced.perTask[0][idx] }))
+      .filter(({ time }) => time <= 3500);
+    const outageWindow = reduced.times
+      .map((time, idx) => ({ time, value: reduced.perTask[0][idx] }))
+      .filter(({ time }) => time > 3700 && time < 7100);
+
+    expect(activeFirstHalf.length).toBeGreaterThan(20);
+    expect(activeFirstHalf.every(({ value }) => typeof value === "number")).toBe(true);
+    expect(outageWindow.length).toBeGreaterThan(0);
+    expect(outageWindow.every(({ value }) => value === null)).toBe(true);
   });
 });

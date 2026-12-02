@@ -216,8 +216,12 @@ export function PingChart({
       const anchor = time - lastAnchor <= tolerance ? lastAnchor : time;
       if (anchor === time) lastAnchor = time;
       const current = pointMap.get(anchor) ?? { time: anchor };
-      // 0 是亚毫秒成功，负值才表示丢包。
-      current[String(record.task_id)] = record.value >= 0 ? record.value : null;
+      // 0 是亚毫秒成功，负值才表示丢包；同一时间锚点内不让丢包覆盖已有有效延迟。
+      const taskKey = String(record.task_id);
+      const nextValue = record.value >= 0 ? record.value : null;
+      if (nextValue !== null || current[taskKey] === undefined) {
+        current[taskKey] = nextValue;
+      }
       pointMap.set(anchor, current);
     }
 
