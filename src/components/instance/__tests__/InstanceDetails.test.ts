@@ -23,8 +23,10 @@ describe("InstanceDetails today traffic status", () => {
   });
 
   it("keeps stale data visible and marks a failed refresh", () => {
-    expect(formatTodayTrafficValue(stat, false, true)).toContain("更新失败");
-    expect(formatTodayTrafficValue(stat, false, true)).toContain("1.00 KB");
+    const gibStat = { ...stat, trafficUp: 1_073_741_824, trafficDown: 2_147_483_648 };
+    expect(formatTodayTrafficValue(gibStat, false, true, "GiB")).toContain("更新失败");
+    expect(formatTodayTrafficValue(gibStat, false, true, "GiB")).toContain("1.00 GiB");
+    expect(formatTodayTrafficValue(stat, false, true)).toContain("0.00 GB");
   });
 
   it("does not hide a failed refresh behind an empty cached result", () => {

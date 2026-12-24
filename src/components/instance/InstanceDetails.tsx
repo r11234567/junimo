@@ -10,9 +10,10 @@ import {
 } from "./instanceTodayTrafficFormat";
 import {
   formatBytes,
-  formatTrafficGB,
+  formatNodeTraffic,
   formatTrafficResetRemaining,
   formatUptimeDays,
+  trafficUnitFromLimitBytes,
 } from "@/utils/format";
 import { resolveTrafficUsage } from "@/utils/traffic";
 import { InstancePanel } from "./InstancePanel";
@@ -56,6 +57,7 @@ export function InstanceDetails({
     meta.traffic_limit,
   );
   const resetRemaining = formatTrafficResetRemaining(meta.traffic_next_reset);
+  const trafficUnit = trafficUnitFromLimitBytes(meta.traffic_limit);
   const lastUpdated =
     metrics.updatedAt > 0 ? TIME_FORMATTER.format(metrics.updatedAt) : "—";
   const trimmedName = meta.name?.trim();
@@ -133,6 +135,7 @@ export function InstanceDetails({
                     todayStat,
                     trafficQuery.isPending,
                     trafficQuery.isError,
+                    trafficUnit,
                   )}
                 </span>
                 <button
@@ -156,7 +159,7 @@ export function InstanceDetails({
           <div className="instance-info-item is-stack">
             <span className="instance-info-label">总流量</span>
             <div className="instance-info-traffic">
-              <span className="instance-info-value">{`↑ ${formatTrafficGB(metrics.trafficUp)} · ↓ ${formatTrafficGB(metrics.trafficDown)}`}</span>
+              <span className="instance-info-value">{`↑ ${formatNodeTraffic(metrics.trafficUp, meta.traffic_limit)} · ↓ ${formatNodeTraffic(metrics.trafficDown, meta.traffic_limit)}`}</span>
               {meta.traffic_limit > 0 && (
                 <>
                   <div className="instance-progress-track" aria-hidden>
@@ -166,7 +169,7 @@ export function InstanceDetails({
                     />
                   </div>
                   <span className="instance-info-note">
-                    {`${formatTrafficGB(trafficUsage.used)} / ${formatTrafficGB(meta.traffic_limit)}`}
+                    {`${formatNodeTraffic(trafficUsage.used, meta.traffic_limit)} / ${formatNodeTraffic(meta.traffic_limit, meta.traffic_limit)}`}
                     {resetRemaining && ` · 重置${resetRemaining}`}
                   </span>
                 </>

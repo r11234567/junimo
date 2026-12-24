@@ -6,13 +6,17 @@ import {
   formatClockTime,
   formatExpireDays,
   formatOfflineDuration,
+  formatNodeTraffic,
+  formatTraffic,
   formatTrafficGB,
   formatTrafficRateLabel,
   formatTrafficResetRemaining,
   formatUptimeDays,
   getExpireDaysRemaining,
   parseTags,
+  resolveAggregateTrafficUnit,
   resolveExpireTimestamp,
+  trafficUnitFromLimitBytes,
   trimFixed,
 } from "@/utils/format";
 
@@ -62,6 +66,27 @@ describe("formatTrafficGB", () => {
     expect(formatTrafficGB(undefined)).toBe("0.00 GB");
     expect(formatTrafficGB(-100)).toBe("0.00 GB");
     expect(formatTrafficGB(Number.NaN)).toBe("0.00 GB");
+  });
+});
+
+describe("trafficUnitFromLimitBytes / formatTraffic", () => {
+  it("infers decimal GB for GB/TB quotas and binary GiB for GiB/TiB quotas", () => {
+    expect(trafficUnitFromLimitBytes(undefined)).toBe("GB");
+    expect(trafficUnitFromLimitBytes(0)).toBe("GB");
+    expect(trafficUnitFromLimitBytes(100 * 1_000_000_000)).toBe("GB");
+    expect(trafficUnitFromLimitBytes(100 * 1_073_741_824)).toBe("GiB");
+    expect(trafficUnitFromLimitBytes(1_073_741_824)).toBe("GiB");
+    expect(formatTraffic(1_073_741_824, "GiB")).toBe("1.00 GiB");
+    expect(formatTraffic(1_073_741_824, "GiB", true)).toBe("1.00GiB");
+    expect(formatNodeTraffic(1_073_741_824, 100 * 1_073_741_824)).toBe("1.00 GiB");
+    expect(formatNodeTraffic(1_000_000_000, 100 * 1_000_000_000)).toBe("1.00 GB");
+  });
+
+  it("uses GiB for aggregate unit only when all positive quotas are binary", () => {
+    expect(resolveAggregateTrafficUnit([])).toBe("GB");
+    expect(resolveAggregateTrafficUnit([0, null])).toBe("GB");
+    expect(resolveAggregateTrafficUnit([100 * 1_073_741_824, 0])).toBe("GiB");
+    expect(resolveAggregateTrafficUnit([100 * 1_073_741_824, 100 * 1_000_000_000])).toBe("GB");
   });
 });
 

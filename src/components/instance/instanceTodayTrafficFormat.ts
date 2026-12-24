@@ -1,19 +1,25 @@
-import { formatByteRateLabel, formatBytes, formatClockTime } from "@/utils/format";
+import {
+  formatByteRateLabel,
+  formatClockTime,
+  formatTraffic,
+  type TrafficUnit,
+} from "@/utils/format";
 import type { TodayTrafficStat } from "@/utils/trafficStats";
 
 export function formatTodayTrafficValue(
   stat: TodayTrafficStat | undefined,
   pending: boolean,
   isError: boolean,
+  unit: TrafficUnit = "GB",
 ): string {
   if (isError && !stat) return "今日流量加载失败";
   if (pending && !stat) return "—";
   if (isError) {
     if (!stat || !stat.hasSamples) return "今日暂无采样（更新失败）";
-    return `↑ ${formatBytes(stat.trafficUp)} · ↓ ${formatBytes(stat.trafficDown)}（更新失败）`;
+    return `↑ ${formatTraffic(stat.trafficUp, unit)} · ↓ ${formatTraffic(stat.trafficDown, unit)}（更新失败）`;
   }
   if (!stat || !stat.hasSamples) return "今日暂无采样";
-  return `↑ ${formatBytes(stat.trafficUp)} · ↓ ${formatBytes(stat.trafficDown)}`;
+  return `↑ ${formatTraffic(stat.trafficUp, unit)} · ↓ ${formatTraffic(stat.trafficDown, unit)}`;
 }
 
 export function formatTodayPeakValue(
