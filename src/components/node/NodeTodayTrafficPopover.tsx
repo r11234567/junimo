@@ -16,7 +16,8 @@ import {
   type NodeTodayTrafficView,
 } from "@/hooks/useTodayTrafficStats";
 import { useFineHover } from "@/hooks/useMediaQuery";
-import { formatByteRateLabel, formatClockTime, formatTrafficGB } from "@/utils/format";
+import { useNodeMeta } from "@/hooks/useNode";
+import { formatByteRateLabel, formatClockTime, formatNodeTraffic } from "@/utils/format";
 import {
   consumeTriggerFocusSuppression,
   INITIAL_NODE_TODAY_TRAFFIC_POPOVER_STATE,
@@ -42,6 +43,7 @@ export function NodeTodayTrafficPopover({
   size?: number;
 }) {
   const traffic = useNodeTodayTraffic(uuid);
+  const meta = useNodeMeta(uuid);
   const trafficAvailable = traffic.available;
   const setTrafficActive = traffic.setActive;
   const fineHover = useFineHover();
@@ -253,7 +255,7 @@ export function NodeTodayTrafficPopover({
             onPointerEnter={fineHover ? openOnHover : undefined}
             onPointerLeave={fineHover ? scheduleClose : undefined}
           >
-            <TodayTrafficPopoverBody traffic={traffic} />
+            <TodayTrafficPopoverBody traffic={traffic} trafficLimit={meta?.traffic_limit} />
           </div>,
           document.body,
         )}
@@ -261,7 +263,13 @@ export function NodeTodayTrafficPopover({
   );
 }
 
-function TodayTrafficPopoverBody({ traffic }: { traffic: NodeTodayTrafficView }) {
+function TodayTrafficPopoverBody({
+  traffic,
+  trafficLimit,
+}: {
+  traffic: NodeTodayTrafficView;
+  trafficLimit?: number | null;
+}) {
   const {
     stat,
     isPending,
@@ -320,12 +328,12 @@ function TodayTrafficPopoverBody({ traffic }: { traffic: NodeTodayTrafficView })
         <PopoverRow
           icon={<ArrowUp size={12} strokeWidth={2.4} />}
           label="上行"
-          value={formatTrafficGB(stat.trafficUp)}
+          value={formatNodeTraffic(stat.trafficUp, trafficLimit)}
         />
         <PopoverRow
           icon={<ArrowDown size={12} strokeWidth={2.4} />}
           label="下行"
-          value={formatTrafficGB(stat.trafficDown)}
+          value={formatNodeTraffic(stat.trafficDown, trafficLimit)}
         />
       </div>
       <div className="node-traffic-popover-head is-peak">峰值速度</div>

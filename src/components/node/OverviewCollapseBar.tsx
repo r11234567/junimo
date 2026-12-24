@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { formatByteRate, formatTrafficGB } from "@/utils/format";
+import { formatByteRate, formatTraffic, type TrafficUnit } from "@/utils/format";
 import { speedRateColor } from "@/utils/metricTone";
 
 export interface OverviewCollapseData {
@@ -8,6 +8,7 @@ export interface OverviewCollapseData {
   onlineNodes: number;
   trafficUp: number;
   trafficDown: number;
+  trafficUnit?: TrafficUnit;
   netUp: number;
   netDown: number;
 }
@@ -49,8 +50,10 @@ export function OverviewCollapseBar({
   expanded: boolean;
   onToggle: () => void;
 }) {
-  const trafficLabel = `↑${formatTrafficGB(data.trafficUp, true)} ↓${formatTrafficGB(
+  const trafficUnit = data.trafficUnit ?? "GB";
+  const trafficLabel = `↑${formatTraffic(data.trafficUp, trafficUnit, true)} ↓${formatTraffic(
     data.trafficDown,
+    trafficUnit,
     true,
   )}`;
   const rate = formatByteRate(data.netUp + data.netDown);

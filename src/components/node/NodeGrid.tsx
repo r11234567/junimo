@@ -18,7 +18,9 @@ import {
   formatBytes,
   formatByteRate,
   formatByteRateLabel,
-  formatTrafficGB,
+  formatTraffic,
+  resolveAggregateTrafficUnit,
+  type TrafficUnit,
 } from "@/utils/format";
 import { calculateCostSummary, formatCnyMoney, getExchangeRates } from "@/utils/cost";
 import { useHiddenNodeUuids } from "@/hooks/useVisibleNodes";
@@ -82,6 +84,7 @@ interface HomeOverview {
   offlineNodes: number;
   trafficUp: number;
   trafficDown: number;
+  trafficUnit: TrafficUnit;
   netUp: number;
   netDown: number;
 }
@@ -153,8 +156,9 @@ function HomeOverviewCards({
   onToggleBandwidthSort: () => void;
   bandwidthSortActive: boolean;
 }) {
-  const [trafficValue, trafficUnit] = formatTrafficGB(
+  const [trafficValue, trafficUnit] = formatTraffic(
     overview.trafficUp + overview.trafficDown,
+    overview.trafficUnit,
   ).split(" ");
   const rate = formatByteRate(overview.netUp + overview.netDown);
   const onlinePct =
@@ -166,8 +170,8 @@ function HomeOverviewCards({
     : costLoading
       ? "计算中"
       : "—";
-  const trafficDetailLabel = `↑ ${formatTrafficGB(overview.trafficUp)} · ↓ ${formatTrafficGB(overview.trafficDown)}`;
-  const trafficCompactLabel = `↑${formatTrafficGB(overview.trafficUp, true)} ↓${formatTrafficGB(overview.trafficDown, true)}`;
+  const trafficDetailLabel = `↑ ${formatTraffic(overview.trafficUp, overview.trafficUnit)} · ↓ ${formatTraffic(overview.trafficDown, overview.trafficUnit)}`;
+  const trafficCompactLabel = `↑${formatTraffic(overview.trafficUp, overview.trafficUnit, true)} ↓${formatTraffic(overview.trafficDown, overview.trafficUnit, true)}`;
   const bandwidthDetailLabel = `↑ ${formatByteRateLabel(overview.netUp)} · ↓ ${formatByteRateLabel(overview.netDown)}`;
   const bandwidthCompactLabel = `↑${formatCompactBytes(overview.netUp)} ↓${formatCompactBytes(overview.netDown)}`;
   const trafficRating =
@@ -504,10 +508,11 @@ export function NodeGrid() {
       offlineNodes,
       trafficUp,
       trafficDown,
+      trafficUnit: resolveAggregateTrafficUnit(visibleMeta.map((node) => node.traffic_limit)),
       netUp,
       netDown,
     };
-  }, [visibleNodes]);
+  }, [visibleMeta, visibleNodes]);
   const showHomeOverview = themeSettings.isReady && themeSettings.showHomeOverview;
   const homeOverviewCollapsible =
     showHomeOverview && themeSettings.isReady && themeSettings.homeOverviewCollapsible;

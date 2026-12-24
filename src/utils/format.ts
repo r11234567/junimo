@@ -48,18 +48,74 @@ export function formatBytes(n: number | undefined | null): string {
   return `${v.toFixed(dec)} ${UNITS[idx]}`;
 }
 
+export type TrafficUnit = "GB" | "GiB";
+
+export const GB_BYTES = 1_000_000_000;
+export const GIB_BYTES = 1_073_741_824;
+const MIB_BYTES = 1_048_576;
+const DECIMAL_STEP_BYTES = 10_000_000;
+
+export function trafficUnitFromLimitBytes(bytes?: number | null): TrafficUnit {
+  if (bytes == null || !Number.isSafeInteger(bytes) || bytes <= 0) return "GB";
+  if (bytes % GIB_BYTES === 0) return "GiB";
+  if (bytes % GB_BYTES === 0) return "GB";
+  if (bytes % MIB_BYTES === 0 && bytes % DECIMAL_STEP_BYTES !== 0) return "GiB";
+  if (
+    bytes % DECIMAL_STEP_BYTES !== 0 &&
+    Math.round(Number((bytes / GIB_BYTES).toFixed(2)) * GIB_BYTES) === bytes
+  ) {
+    return "GiB";
+  }
+  return "GB";
+}
+
+export function resolveAggregateTrafficUnit(
+  limits: Array<number | null | undefined>,
+): TrafficUnit {
+  let binary = 0;
+  let decimal = 0;
+  for (const limit of limits) {
+    if (typeof limit === "number" && limit > 0) {
+      if (trafficUnitFromLimitBytes(limit) === "GiB") binary += 1;
+      else decimal += 1;
+    }
+  }
+  return binary > 0 && decimal === 0 ? "GiB" : "GB";
+}
+
 /**
- * 流量统计与配额统一使用十进制 GB (1 GB = 1_000_000_000 字节)，与后端及运营商校准口径保持一致。
+ * 流量统计与配额跟随节点配额基准单位：
+ * - GB / TB 配额使用十进制 GB (1 GB = 1_000_000_000 字节)
+ * - GiB / TiB 配额使用二进制 GiB (1 GiB = 1_073_741_824 字节)
  * 内存、磁盘及瞬时传输速率保持各自独立的二进制 (1024) / 速率格式。
  */
+export function formatTraffic(
+  bytes: number | null | undefined,
+  unit: TrafficUnit = "GB",
+  compact = false,
+  decimals = 2,
+): string {
+  const safeBytes = typeof bytes === "number" && Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
+  const divisor = unit === "GiB" ? GIB_BYTES : GB_BYTES;
+  const value = (safeBytes / divisor).toFixed(Math.max(2, decimals));
+  return `${value}${compact ? unit : ` ${unit}`}`;
+}
+
+export function formatNodeTraffic(
+  bytes: number | null | undefined,
+  trafficLimit?: number | null,
+  compact = false,
+  decimals = 2,
+): string {
+  return formatTraffic(bytes, trafficUnitFromLimitBytes(trafficLimit), compact, decimals);
+}
+
 export function formatTrafficGB(
   bytes: number | null | undefined,
   compact = false,
   decimals = 2,
 ): string {
-  const safeBytes = typeof bytes === "number" && Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
-  const value = (safeBytes / 1_000_000_000).toFixed(Math.max(2, decimals));
-  return `${value}${compact ? "GB" : " GB"}`;
+  return formatTraffic(bytes, "GB", compact, decimals);
 }
 
 /** 只显示时分（本地时区），用于峰值时间、更新时间等场景。 */

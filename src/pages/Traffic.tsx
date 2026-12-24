@@ -7,7 +7,12 @@ import { useMinuteClock } from "@/hooks/useClock";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTodayTrafficStats } from "@/hooks/useTodayTrafficStats";
 import { useVisibleNodes } from "@/hooks/useVisibleNodes";
-import { formatByteRateLabel, formatTrafficGB } from "@/utils/format";
+import {
+  formatByteRateLabel,
+  formatNodeTraffic,
+  formatTraffic,
+  resolveAggregateTrafficUnit,
+} from "@/utils/format";
 import type { NodeInfo } from "@/types/komari";
 import type { TodayTrafficSample, TodayTrafficStat } from "@/utils/trafficStats";
 
@@ -176,6 +181,10 @@ export function Traffic() {
       ),
     };
   }, [details]);
+  const fleetTrafficUnit = useMemo(
+    () => resolveAggregateTrafficUnit(nodes.map((node) => node.traffic_limit)),
+    [nodes],
+  );
   const updatedAt = trafficQuery.data?.rangeEndMs ?? now;
 
   return (
@@ -224,11 +233,11 @@ export function Traffic() {
                 <span>{DAY_FORMATTER.format(now)}</span>
               </div>
               <strong className="traffic-summary-total">
-                {sampledDetails.length > 0 ? formatTrafficGB(totalUp + totalDown) : "—"}
+                {sampledDetails.length > 0 ? formatTraffic(totalUp + totalDown, fleetTrafficUnit) : "—"}
               </strong>
               <div className="traffic-summary-directions">
-                <span><ArrowUp size={13} aria-hidden />{formatTrafficGB(totalUp)}</span>
-                <span><ArrowDown size={13} aria-hidden />{formatTrafficGB(totalDown)}</span>
+                <span><ArrowUp size={13} aria-hidden />{formatTraffic(totalUp, fleetTrafficUnit)}</span>
+                <span><ArrowDown size={13} aria-hidden />{formatTraffic(totalDown, fleetTrafficUnit)}</span>
               </div>
             </article>
 
@@ -285,8 +294,8 @@ export function Traffic() {
                         <td data-numeric data-strong>
                           {stat.hasSamples ? (
                             <span className="traffic-volume-value">
-                              <strong>{formatTrafficGB(total)}</strong>
-                              <small>↑ {formatTrafficGB(stat.trafficUp)} · ↓ {formatTrafficGB(stat.trafficDown)}</small>
+                              <strong>{formatNodeTraffic(total, node.traffic_limit)}</strong>
+                              <small>↑ {formatNodeTraffic(stat.trafficUp, node.traffic_limit)} · ↓ {formatNodeTraffic(stat.trafficDown, node.traffic_limit)}</small>
                             </span>
                           ) : (
                             <span className="traffic-no-data">无数据</span>
@@ -335,7 +344,7 @@ export function Traffic() {
                       <span>{node.name}</span>
                     </Link>
                     <div className="traffic-node-card-actions">
-                      <strong>{stat.hasSamples ? formatTrafficGB(total) : "无数据"}</strong>
+                      <strong>{stat.hasSamples ? formatNodeTraffic(total, node.traffic_limit) : "无数据"}</strong>
                       <TrafficDetailToggle
                         expanded={expanded}
                         controlsId={detailId}
@@ -346,8 +355,8 @@ export function Traffic() {
                   {stat.hasSamples && (
                     <>
                       <div className="traffic-node-card-directions">
-                        <span>↑ {formatTrafficGB(stat.trafficUp)}</span>
-                        <span>↓ {formatTrafficGB(stat.trafficDown)}</span>
+                        <span>↑ {formatNodeTraffic(stat.trafficUp, node.traffic_limit)}</span>
+                        <span>↓ {formatNodeTraffic(stat.trafficDown, node.traffic_limit)}</span>
                       </div>
                       <dl className="traffic-node-card-peaks">
                         <div>
